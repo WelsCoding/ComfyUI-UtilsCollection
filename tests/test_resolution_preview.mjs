@@ -28,6 +28,11 @@ import {
   clampResolutionPreviewSize,
   resolutionPreviewMinimumSize,
 } from "../web/resolution_preview_layout.js";
+import {
+  ratioFromValue,
+  regularResolution,
+  videoResolution,
+} from "../web/resolution_dimensions.js";
 
 
 test("resolution preview reserves height and expands only for measured text", () => {
@@ -61,6 +66,9 @@ test("video widget previews agree with backend resolutions before execution", as
     h3ReferenceFrameRange,
     clampResolutionPreviewSize,
     resolutionPreviewMinimumSize,
+    ratioFromValue,
+    regularResolution,
+    videoResolution,
   });
   class Node {
     constructor() {

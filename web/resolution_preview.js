@@ -4,23 +4,11 @@ import {
   clampResolutionPreviewSize,
   resolutionPreviewMinimumSize,
 } from "./resolution_preview_layout.js";
-
-// Matches VIDEO_RATIO_ERROR_BAND in helpers/parameter_helpers.py.
-const VIDEO_RATIO_ERROR_BAND = 0.005;
-
-function gcd(left, right) {
-  while (right) [left, right] = [right, left % right];
-  return left;
-}
-
-function lcm(left, right) {
-  return (left * right) / gcd(left, right);
-}
-
-function ratioFromValue(value) {
-  const match = String(value).match(/^(\d+):(\d+)/);
-  return match ? [Number(match[1]), Number(match[2])] : null;
-}
+import {
+  ratioFromValue,
+  regularResolution,
+  videoResolution,
+} from "./resolution_dimensions.js";
 
 function widgetValue(node, name) {
   return node.widgets?.find((widget) => widget.name === name)?.value;
@@ -28,77 +16,6 @@ function widgetValue(node, name) {
 
 function widgetIsLinked(node, name) {
   return node.inputs?.some((input) => input.widget?.name === name && input.link != null) ?? false;
-}
-
-function compareKeys(left, right) {
-  for (let index = 0; index < left.length; index += 1) {
-    if (left[index] !== right[index]) return left[index] - right[index];
-  }
-  return 0;
-}
-
-function regularResolution(ratioWidth, ratioHeight, megapixels, multiple, minimum) {
-  const scale = Math.sqrt((megapixels * 1024 * 1024) / (ratioWidth * ratioHeight));
-  let width = Math.round((ratioWidth * scale) / multiple) * multiple;
-  let height = Math.round((ratioHeight * scale) / multiple) * multiple;
-  if (width < minimum || height < minimum) {
-    const widthStep = multiple / gcd(ratioWidth, multiple);
-    const heightStep = multiple / gcd(ratioHeight, multiple);
-    const ratioStep = lcm(widthStep, heightStep);
-    const minimumRatio = Math.ceil(Math.max(minimum / ratioWidth, minimum / ratioHeight));
-    const ratioScale = Math.ceil(minimumRatio / ratioStep) * ratioStep;
-    width = ratioWidth * ratioScale;
-    height = ratioHeight * ratioScale;
-  }
-  return [width, height];
-}
-
-// Mirrors select_video_resolution in helpers/parameter_helpers.py: round one
-// side of the exact-ratio size down and up to the multiple, round its
-// exact-ratio partner down and up, do the same from the other side, keep the
-// exact-ratio size if there is one, else rank aspect error in 0.5% bands and
-// break ties by distance from the pixel target. Returns null when the ratio
-// cannot fit between the minimum and maximum (the backend raises).
-// maximum defaults to ComfyUI's nodes.MAX_RESOLUTION, which the backend passes.
-function videoResolution(ratioWidth, ratioHeight, megapixels, multiple, minimum, maximum = 16384) {
-  const divisor = gcd(ratioWidth, ratioHeight);
-  ratioWidth /= divisor;
-  ratioHeight /= divisor;
-  const lowest = Math.ceil(minimum / multiple) * multiple;
-  const highest = Math.floor(maximum / multiple) * multiple;
-  const targetPixels = megapixels * 1024 * 1024;
-  const smallestScale = lowest / Math.min(ratioWidth, ratioHeight);
-  const largestScale = highest / Math.max(ratioWidth, ratioHeight);
-  if (smallestScale > largestScale) return null;
-  const scale = Math.min(Math.max(Math.sqrt(targetPixels / (ratioWidth * ratioHeight)), smallestScale), largestScale);
-  const alignedSides = (ideal) => [...new Set([
-    Math.floor(ideal / multiple) * multiple,
-    Math.ceil(ideal / multiple) * multiple,
-  ].map((side) => Math.min(Math.max(side, lowest), highest)))];
-  const candidateKey = ([width, height]) => {
-    const crossWidth = width * ratioHeight;
-    const crossHeight = height * ratioWidth;
-    const ratioError = Math.max(crossWidth, crossHeight) / Math.min(crossWidth, crossHeight);
-    const ratioBand = Math.floor((ratioError - 1) / VIDEO_RATIO_ERROR_BAND);
-    return [crossWidth !== crossHeight ? 1 : 0, ratioBand, Math.abs(width * height - targetPixels), width, height];
-  };
-  let best;
-  let bestKey;
-  const candidates = [];
-  for (const width of alignedSides(ratioWidth * scale)) {
-    for (const height of alignedSides((width * ratioHeight) / ratioWidth)) candidates.push([width, height]);
-  }
-  for (const height of alignedSides(ratioHeight * scale)) {
-    for (const width of alignedSides((height * ratioWidth) / ratioHeight)) candidates.push([width, height]);
-  }
-  for (const candidate of candidates) {
-    const key = candidateKey(candidate);
-    if (!bestKey || compareKeys(key, bestKey) < 0) {
-      best = candidate;
-      bestKey = key;
-    }
-  }
-  return best;
 }
 
 const PREVIEW_FONT = "12px sans-serif";

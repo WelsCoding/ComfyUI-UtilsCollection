@@ -3829,3 +3829,14 @@ def test_create_bounding_boxes_nodes1_elements_and_flux3_layout_compatibility(mo
         input_coord_space="qwen_0_to_1000",
     ).args[0]
     assert converted_qwen_json == moss_json
+
+    # Explicit (e.g. linked) width/height set the canvas size even without a
+    # background image, and the editor UI payload reports the same dims so
+    # the frontend canvas can match the executed size.
+    linked_dims_out = node.execute(
+        width=1920,
+        height=1088,
+        box_data='{"version":1,"boxes":[],"last_incoming":null}',
+    )
+    assert linked_dims_out.args[0].shape == (1, 1088, 1920, 3)
+    assert linked_dims_out.ui["uc_bounding_boxes_editor"][0]["dims"] == [1920, 1088]
