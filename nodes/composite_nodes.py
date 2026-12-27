@@ -949,8 +949,8 @@ class UC_CreateBoundingBoxes(io.ComfyNode):
             inputs=[
                 io.Image.Input("background", optional=True, tooltip=("Optional reference image displayed behind the bounding-box canvas and dimmed in the rendered preview output.")),
                 io.MultiType.Input("bboxes", [io.BoundingBox, io.Array, io.String], optional=True, tooltip=("Optional starting boxes, layout items, or JSON text to load onto the canvas. Your manual edits stay until this connected input changes.")),
-                io.Int.Input("width", default=0, min=0, max=16384, step=16, tooltip=("Width of the canvas and pixel grid. Leave at 0 to match the connected background image width (or 1024 when no background is connected).")),
-                io.Int.Input("height", default=0, min=0, max=16384, step=16, tooltip=("Height of the canvas and pixel grid. Leave at 0 to match the connected background image height (or 1024 when no background is connected).")),
+                io.Int.Input("width", default=0, min=0, max=16384, step=16, tooltip=("Width of the canvas and pixel grid. Connect a width here (for example from a Resolution Selector) to size the canvas from the linked value, or type a value by hand. Leave at 0 to match the connected background image width (or 1024 when no background is connected).")),
+                io.Int.Input("height", default=0, min=0, max=16384, step=16, tooltip=("Height of the canvas and pixel grid. Connect a height here (for example from a Resolution Selector) to size the canvas from the linked value, or type a value by hand. Leave at 0 to match the connected background image height (or 1024 when no background is connected).")),
                 io.Combo.Input(
                     "input_coord_space",
                     options=INPUT_COORD_SPACE_OPTIONS,

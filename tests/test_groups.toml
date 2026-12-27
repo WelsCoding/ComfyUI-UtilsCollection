@@ -82,9 +82,11 @@ paths = [
   "helpers/staged_compositor_helpers.py",
   "helpers/foreground_content_helpers.py",
   "helpers/staged_face_helpers.py",
+  "web/bounding_boxes_editor.js",
+  "web/resolution_dimensions.js",
 ]
 python_tests = ["tests/test_composite_nodes.py", "tests/test_composite_guide.py"]
-frontend_tests = []
+frontend_tests = ["tests/test_bounding_boxes_editor.mjs"]
 
 [groups.tiling]
 paths = ["helpers/tile_helpers.py", "nodes/image_nodes.py"]
@@ -143,7 +145,7 @@ python_tests = ["tests/test_logic_math_nodes.py"]
 frontend_tests = []
 
 [groups.parameters]
-paths = ["nodes/parameter_nodes.py", "helpers/parameter_helpers.py", "web/resolution_preview.js", "web/resolution_preview_layout.js", "web/h3_video_length.js"]
+paths = ["nodes/parameter_nodes.py", "helpers/parameter_helpers.py", "web/resolution_preview.js", "web/resolution_preview_layout.js", "web/resolution_dimensions.js", "web/h3_video_length.js"]
 python_tests = ["tests/test_parameter_nodes.py", "tests/test_primitive_nodes.py"]
 frontend_tests = ["tests/test_resolution_preview.mjs"]
 

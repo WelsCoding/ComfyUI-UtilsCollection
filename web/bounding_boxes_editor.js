@@ -22,6 +22,7 @@ import {
   wrapConnectionRefresh,
 } from "./staged_editor_layout.js";
 import { updatePromptNodeInputs } from "./staged_queue.js";
+import { resolveConnectedDimension } from "./resolution_dimensions.js";
 
 const BBOX_NODE_TYPES = new Set([
   "UC_CreateBoundingBoxes",
@@ -91,6 +92,9 @@ export class BoundingBoxesEditor {
     this.backgroundSource = null;
     this.backgroundGeneration = 0;
     this.outputBackground = null;
+    this.outputDims = null;
+    this.dimsLinkSignature = null;
+    this.lastDimensionsKey = "";
     this.gesture = null;
     this.drawFrame = 0;
     this.layoutFrame = 0;
@@ -338,14 +342,44 @@ export class BoundingBoxesEditor {
     );
   }
 
+  // Canvas size follows the same per-dimension precedence as the backend
+  // (execute_create_bounding_boxes): a connected width/height input wins,
+  // then a manually entered widget value, then the connected background
+  // image, with 1024 as the fallback. A linked widget keeps its stale
+  // pre-link value in the frontend, so linked inputs must be resolved from
+  // the producer node instead of the widget. When a link cannot be resolved
+  // live, the dims from the last execution are the best available estimate;
+  // they are dropped when the width/height links change (refreshSources).
+  dimension(name, widget, backgroundValue, outputValue) {
+    if (this.inputIsLinked(name)) {
+      const connected = resolveConnectedDimension(this.node, name, { latestOutputs });
+      if (connected) return connected;
+      return outputValue || backgroundValue || 1024;
+    }
+    const widgetValue = Number(widget?.value) || 0;
+    return widgetValue > 0 ? widgetValue : (backgroundValue || outputValue || 1024);
+  }
+
   dimensions() {
-    const wWidget = Number(this.widthWidget?.value) || 0;
-    const hWidget = Number(this.heightWidget?.value) || 0;
-    const bgWidth = this.backgroundImage?.naturalWidth || this.backgroundImage?.width || this.outputDims?.[0] || 0;
-    const bgHeight = this.backgroundImage?.naturalHeight || this.backgroundImage?.height || this.outputDims?.[1] || 0;
-    const width = wWidget > 0 ? wWidget : (bgWidth || 1024);
-    const height = hWidget > 0 ? hWidget : (bgHeight || 1024);
+    const bgWidth = this.backgroundImage?.naturalWidth || this.backgroundImage?.width || 0;
+    const bgHeight = this.backgroundImage?.naturalHeight || this.backgroundImage?.height || 0;
+    const width = this.dimension("width", this.widthWidget, bgWidth, this.outputDims?.[0] || 0);
+    const height = this.dimension("height", this.heightWidget, bgHeight, this.outputDims?.[1] || 0);
     return { width: Math.max(64, width), height: Math.max(64, height) };
+  }
+
+  inputIsLinked(name) {
+    const slot = (this.node?.inputs || []).findIndex((input) => (
+      input.name === name || input.name?.endsWith(`.${name}`) || input.label === name
+    ));
+    return slot >= 0 && this.node.inputs?.[slot]?.link != null;
+  }
+
+  dimensionsLinkSignature() {
+    return ["width", "height"].map((name) => {
+      const origin = this.inputOrigin(name);
+      return origin ? `${origin.link?.origin_id}:${origin.link?.origin_slot}` : "";
+    }).join("|");
   }
 
   scheduleLayout() {
@@ -446,8 +480,10 @@ export class BoundingBoxesEditor {
   resolveBackground(force) {
     const origin = this.inputOrigin("background");
     if (!origin) {
+      // outputDims describes the last executed canvas size and is kept
+      // independently of any background image; refreshSources drops it
+      // when the width/height links themselves change.
       this.outputBackground = null;
-      this.outputDims = null;
     }
     let source = null;
     let image = null;
@@ -490,6 +526,20 @@ export class BoundingBoxesEditor {
   refreshSources(force = false) {
     if (this.disposed) return;
     this.resolveBackground(force);
+    const linkSignature = this.dimensionsLinkSignature();
+    if (linkSignature !== this.dimsLinkSignature) {
+      this.outputDims = null;
+      this.dimsLinkSignature = linkSignature;
+    }
+    const dims = this.dimensions();
+    const dimsKey = `${dims.width}x${dims.height}`;
+    if (dimsKey !== this.lastDimensionsKey) {
+      this.lastDimensionsKey = dimsKey;
+      // The stage aspect ratio follows the canvas size, so a changed
+      // linked width/height (picked up here by the source poll) must
+      // relayout the node, not just redraw into the old stage shape.
+      this.scheduleLayout();
+    }
     this.syncBoxList();
     this.syncToolbar();
     this.requestDraw();
@@ -504,6 +554,15 @@ export class BoundingBoxesEditor {
     ) {
       this.backgroundSource = null;
       this.refreshSources(true);
+      return;
+    }
+    const widthOrigin = this.inputOrigin("width");
+    const heightOrigin = this.inputOrigin("height");
+    if (
+      String(widthOrigin?.link?.origin_id) === String(nodeId)
+      || String(heightOrigin?.link?.origin_id) === String(nodeId)
+    ) {
+      this.refreshSources(false);
     }
   }
 
